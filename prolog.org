@@ -3279,6 +3279,365 @@ entre distintos elementos.
    - **Átomos**: Constantes simbólicas que representan nombres o valores específicos en Prolog.
    - **Reglas**: Estructuras que permiten inferir nueva información mediante condiciones lógicas.
 
+*** 6. Actividad — Operación Residencial
+
+Esta actividad practica *hechos*, *átomos* y *reglas* con un acertijo al estilo
+del de Einstein (casas en fila). Plantilla de arranque:
+=residencial_inicio.pl=. Enunciado completo también en
+=operacion_residencial.org=. Clave docente (no distribuir):
+=operacion_residencial_solucion.pl=.
+
+**** Briefing
+
+Agentes: en la *Calle del Águila* hay *cuatro casas* en fila. En cada una vive
+una persona, la casa tiene un color, la persona bebe algo y tiene una mascota.
+El cuartel necesita una sola respuesta:
+
+*¿Quién tiene el pez?*
+
+Nadie les dará la tabla completa. Les llegaron *doce pistas*. Su arma es
+*Prolog básico*: hechos, átomos y reglas. Primero modelan el dominio; después
+traducen pistas; luego deducen; al final consultan.
+
+*Esto NO es un examen de memorizar sintaxis.* Es una operación de
+*pensar con cláusulas*: cada pista es conocimiento; cada regla encadena
+conocimiento; la evidencia es la salida de SWI-Prolog.
+
+*Reglas de la operación:*
+- Trabajen *individual* (salvo indicación del docente).
+- Intérprete: *SWI-Prolog* (=swipl=).
+- En las misiones 1–5: *solo hechos, átomos y reglas*. Sin =findall=, sin
+  =permutation=, sin listas de casas (eso queda para la misión extra).
+- Los átomos van en *minúsculas* (=ana=, =roja=, =pez=). Las variables en
+  *Mayúscula* (=P=, =Color=, =N=).
+- Cada misión pide *código + consulta + salida*. Sin salida de Prolog = 0.
+- Si una consulta falla y creían que debía pasar, *no borren el intento*:
+  anoten qué unificación falló.
+
+*Tiempo sugerido:* 2 a 2.5 horas.
+
+*Entregables:*
+- =residencial.pl= (debe cargar con =swipl -s residencial.pl= sin errores).
+- =informe_residencial.md= con la plantilla del final.
+
+*Mapa de misiones*
+
+| # | Nombre en clave           | Habilidad que evalúa                                      |
+|---+---------------------------+-----------------------------------------------------------|
+| 1 | El Dominio de la Calle    | Átomos, hechos de dominio, variables vs constantes        |
+| 2 | Pistas que ya son hechos  | Traducir pistas directas a hechos                         |
+| 3 | La Fábrica de Reglas      | Reglas =cabeza :- cuerpo= que conectan predicados         |
+| 4 | El Tablero de Deducción   | Razonar pista a pista (estilo Einstein) con ayuda de Prolog|
+| 5 | El Expediente Completo    | Codificar la solución y responder con reglas de consulta  |
+| 6 | Código Saboteado          | Diagnosticar hechos/reglas rotas                          |
+| ★ | Extra: El Buscador        | (Opcional) =member= + listas si ya vieron ese tema        |
+
+**** Material interceptado — Las doce pistas
+
+Hay *cuatro casas* numeradas *1 – 2 – 3 – 4* de izquierda a derecha.
+
+| Atributo | Posibles valores (átomos)              |
+|----------+----------------------------------------|
+| Persona  | =ana=, =beto=, =carla=, =diego=          |
+| Color    | =blanca=, =verde=, =roja=, =azul=        |
+| Bebida   | =agua=, =cafe=, =leche=, =te=            |
+| Mascota  | =gato=, =perro=, =pez=, =loro=           |
+
+*Pistas:*
+
+1. Ana vive en la casa 1.
+2. Ana vive en la casa blanca.
+3. Beto bebe café.
+4. La casa verde está *inmediatamente a la izquierda* de la casa roja.
+5. Quien vive en la casa verde bebe café.
+6. Carla bebe leche.
+7. Quien tiene el perro vive *junto a* quien bebe agua.
+8. Quien tiene el gato bebe agua.
+9. Diego vive en la casa azul.
+10. Quien tiene el loro bebe té.
+11. Carla tiene el pez.
+12. Quien bebe té vive en la casa 4.
+
+*Pregunta del mando:* ¿quién tiene el pez?
+*(La pista 11 lo dice… pero deben *demostrarlo* armando el resto del
+expediente. Si solo copian la pista 11 sin deducir colores, bebidas y
+vecinos, la misión 4–5 no cuenta.)*
+
+**** Misión 1 — El Dominio de la Calle
+
+***** La Historia
+Antes de deducir, el analista debe fijar el *vocabulario*: qué átomos
+existen y qué predicados describirán el mundo.
+
+***** Recordatorio
+#+begin_example
+hombre(juan).          % hecho: átomo juan
+padre(X, Y) :- ...     % regla: X e Y son variables
+#+end_example
+
+***** Tu Tarea
+1. En =residencial.pl=, escribe hechos de dominio:
+   - =persona/1= para las cuatro personas
+   - =color/1=, =bebida/1=, =mascota/1= para el resto de átomos
+2. Clasifica cada expresión: ¿átomo, variable, hecho o regla?
+
+   | Expresión              | Tipo |
+   |------------------------+------|
+   | =ana=                    |      |
+   | =P=                      |      |
+   | =persona(carla).=        |      |
+   | =vive_en(ana, 1).=       |      |
+   | =dueno(P) :- tiene(P, pez).= |  |
+
+3. Consultas de comprobación (copiar salida):
+   #+begin_example
+   ?- persona(ana).
+   ?- persona(X).
+   ?- color(roja).
+   ?- bebida(jugo).
+   #+end_example
+4. Pregunta: ¿por qué =persona(Ana)= (con mayúscula) *no* pregunta por la
+   persona ana? ¿Qué hace Prolog con =Ana=?
+
+**** Misión 2 — Pistas que ya son hechos
+
+***** La Historia
+Algunas pistas se traducen *directo* a hechos. Otras necesitan varias
+piezas a la vez: esas *no* se escriben aún como hechos sueltos.
+
+***** Predicados obligatorios (usar exactamente estos nombres)
+
+| Predicado        | Significado                         | Ejemplo                |
+|------------------+-------------------------------------+------------------------|
+| =vive_en(P, N)=    | Persona =P= vive en la casa =N=       | =vive_en(ana, 1).=       |
+| =color_casa(N, C)= | La casa =N= es de color =C=           | =color_casa(1, blanca).= |
+| =bebe(P, B)=       | Persona =P= bebe =B=                  | =bebe(beto, cafe).=      |
+| =tiene(P, M)=      | Persona =P= tiene mascota =M=         | =tiene(carla, pez).=     |
+
+***** Tu Tarea
+1. De las doce pistas, marca cuáles se pueden escribir *ya* como un hecho
+   aislado (sin deducir nada más). Ejemplo: la pista 1 → =vive_en(ana, 1).=
+2. Escribe en =residencial.pl= *solo* esos hechos seguros. *No inventen*
+   hechos que la pista no afirma sola.
+3. Expliquen por qué la pista 4 *no* es un hecho aislado (necesita dos
+   casas y una relación de posición).
+4. Expliquen por qué la pista 5, juntada con la 3, *sí* permite deducir
+   un hecho nuevo sobre Beto… pero eso lo harán en la misión 4, no ahora.
+5. Consulta:
+   #+begin_example
+   ?- vive_en(ana, N).
+   ?- bebe(beto, B).
+   #+end_example
+
+**** Misión 3 — La Fábrica de Reglas
+
+***** La Historia
+Los hechos son piezas. Las *reglas* las ensamblan. El mando pide
+predicados derivados: no están en la base, se *infieren*.
+
+***** Tu Tarea
+Escribe estas reglas (aún pueden fallar si faltan hechos; eso es normal):
+
+1. =dueno_del_pez(P)= — =P= tiene el pez.
+2. =color_de(Persona, Color)= — une =vive_en= con =color_casa=.
+3. =vecinos(P1, P2)= — viven en casas cuya diferencia de número es 1.
+   Usen =abs(N1 - N2) =:= 1= en el cuerpo.
+4. =bebe_en_casa(N, B)= — en la casa =N= se bebe =B= (vía la persona que vive ahí).
+5. =perfil(P, N, Color, Bebida, Mascota)= — los cinco datos de una persona.
+
+Plantilla:
+
+#+begin_src prolog
+dueno_del_pez(P) :-
+    tiene(P, pez).
+
+color_de(Persona, Color) :-
+    vive_en(Persona, N),
+    color_casa(N, Color).
+
+vecinos(P1, P2) :-
+    ...
+#+end_src
+
+6. Pregunta: en =color_de=, ¿qué papel juega la variable =N=? ¿Aparece en la
+   cabeza? ¿Por qué se llama *variable compartida*?
+
+**** Misión 4 — El Tablero de Deducción
+
+***** La Historia
+Como el acertijo de Einstein: van llenando una tabla. Prolog no adivina
+solo con las pistas sueltas; *ustedes* deducen y van *agregando hechos*
+cuando una conclusión sea segura.
+
+***** Tablero (llenar a lápiz / en el informe)
+
+| Casa | Color | Persona | Bebida | Mascota |
+|------+-------+---------+--------+---------|
+| 1    |       |         |        |         |
+| 2    |       |         |        |         |
+| 3    |       |         |        |         |
+| 4    |       |         |        |         |
+
+***** Cadena sugerida (síganme el orden; anoten qué pista usan en cada paso)
+
+1. Con pistas *1* y *2*: fija casa 1 (persona + color).
+2. Con pistas *3* y *5*: ¿quién vive en la casa verde y qué bebe?
+3. Con pista *12* y *10*: ¿qué se bebe y qué mascota hay en la casa 4?
+4. Con pista *9* + lo anterior + pista *4*: ¿de qué color es la casa 4?
+   ¿Qué colores quedan para las casas 2 y 3?
+5. Con pistas *6* y *11*: completa la casa 3.
+6. Con pista *8*: completa bebida y mascota de la casa 1.
+7. Cierra la casa 2. Verifica la pista *7* (vecinos).
+
+***** Tu Tarea
+1. Complete el tablero. En cada fila del informe: *hecho nuevo* + *pistas usadas*.
+2. Cada vez que fijen un dato, agréguenlo a =residencial.pl= como hecho.
+3. Usen consultas para verificar, por ejemplo:
+   #+begin_example
+   ?- color_de(ana, C).
+   ?- vecinos(beto, ana).
+   ?- bebe_en_casa(4, B).
+   #+end_example
+4. *Trampa:* un compañero afirma “Beto vive en la casa 3 porque bebe café”.
+   ¿Es coherente con las pistas 4 y 5? Justifiquen en ≤4 líneas.
+
+**** Misión 5 — El Expediente Completo
+
+***** La Historia
+El tablero ya está lleno. Ahora el archivo =residencial.pl= debe contener
+*todos* los hechos =vive_en=, =color_casa=, =bebe= y =tiene= (4 de cada uno),
+más las reglas de la misión 3.
+
+***** Tu Tarea
+1. Comprueben que cada consulta da *exactamente* una respuesta coherente:
+   #+begin_example
+   ?- dueno_del_pez(P).
+   ?- perfil(P, N, Color, Bebida, Mascota).
+   ?- vecinos(X, diego).
+   ?- color_de(beto, C).
+   ?- bebe(ana, B), tiene(ana, M).
+   #+end_example
+2. Respuesta al mando (una frase): ¿quién tiene el pez? ¿En qué casa vive?
+   ¿De qué color es su casa? ¿Qué bebe?
+3. Escriban *una regla nueva* =resumen_pez/4= que unifique de una vez
+   persona, número de casa, color y bebida del dueño del pez:
+   #+begin_src prolog
+   resumen_pez(P, N, Color, Bebida) :-
+       ...
+   #+end_src
+4. Pregunta de cierre: ¿qué diferencia hay entre *afirmar* =tiene(carla, pez).=
+   como hecho y *consultar* =?- dueno_del_pez(P).=? ¿Cuál demuestra que
+   entendieron hechos vs reglas?
+
+**** Misión 6 — Código Saboteado
+
+***** La Historia
+Un infiltrado alteró cinco líneas. Algunas hacen que Prolog diga =false=.
+Otras *no fallan* pero dan un mundo imposible (peor: pasan desapercibidas).
+
+***** Fragmentos (analizar sobre *su* =residencial.pl= ya correcto; no dejen el sabotaje guardado)
+
+| ID | Fragmento saboteado                                      |
+|----+----------------------------------------------------------|
+| S1 | =vive_en(Ana, 1).=                                         |
+| S2 | =color_casa(2, Verde).=                                    |
+| S3 | =bebe(beto, cafe)=                                         |
+| S4 | =vecinos(P1, P2) :- vive_en(P1, N), vive_en(P2, N).=         |
+| S5 | =tiene(carla, pez).= y además =tiene(diego, pez).=           |
+
+***** Tu Tarea
+1. Para cada ID: ¿falla al cargar, falla al consultar, o “funciona” mentira?
+2. Expliquen la causa en una frase (átomo vs variable, punto final, regla mal pensada, unicidad…).
+3. Escriban la corrección.
+4. ¿Cuál sabotaje es el más peligroso para el mando y por qué?
+
+**** Misión extra ★ — El Buscador (opcional)
+
+Solo si el docente ya revisó *listas* y =member/2=.
+
+Representen el vecindario como una lista de términos:
+
+#+begin_src prolog
+%% casa(Numero, Color, Persona, Bebida, Mascota)
+Casas = [casa(1,_,_,_,_), casa(2,_,_,_,_), casa(3,_,_,_,_), casa(4,_,_,_,_)]
+#+end_src
+
+1. Escriban =izquierda/3= y =vecino/3= (o usen las que indique el docente).
+2. Escriban =buscar(Casas)= que imponga las *doce pistas* con =member/2=.
+3. Consulta: =?- buscar(Casas).= Debe dar *una* solución (o usen =findall= para contarlas).
+4. Comparen: ¿qué ventaja tiene el buscador frente a deducir a mano?
+   ¿Qué ventaja tiene la versión con hechos sueltos para *explicar* al mando?
+
+**** Cierre — Autochequeo del agente
+
+Antes de entregar, SÍ/NO:
+
+1. ¿Mi dominio tiene solo átomos en minúsculas?
+2. ¿Separé pistas-hecho de pistas-relación?
+3. ¿Mis reglas usan variables compartidas en el cuerpo?
+4. ¿El tablero de 4 casas está completo y coincide con Prolog?
+5. ¿=dueno_del_pez(P)= responde de forma coherente con el perfil de esa persona?
+6. ¿Diagnostiqué los cinco sabotajes sin dejar basura en =residencial.pl=?
+7. ¿=swipl -s residencial.pl= carga sin errores de sintaxis?
+
+Si alguna es NO, vuelvan a esa misión.
+
+**** Plantilla =informe_residencial.md=
+
+#+begin_example markdown
+# Operación Residencial — Informe
+**Agente:** [Nombre / Matrícula]
+
+## Misión 1
+- Hechos de dominio (sí/no cargan):
+- Tabla átomo/variable/hecho/regla:
+- Salidas de consultas:
+- ¿Por qué Ana ≠ ana?:
+
+## Misión 2
+- Pistas que sí son hechos directos:
+- Hechos escritos:
+- Por qué la pista 4 no es hecho aislado:
+- Salidas:
+
+## Misión 3
+- Reglas escritas (pegar código):
+- Papel de N en color_de:
+
+## Misión 4
+- Tablero final:
+- Cadena de deducción (paso → pistas → hecho):
+- Trampa de la casa 3:
+
+## Misión 5
+- Salida de dueno_del_pez / perfil / resumen_pez:
+- Respuesta al mando:
+- Hecho vs regla:
+
+## Misión 6
+| ID | Efecto | Causa | Corrección |
+|----|--------|-------|------------|
+- Sabotaje más peligroso:
+
+## Extra (si aplica)
+- ¿Una sola solución?:
+- Comparación buscador vs hechos:
+#+end_example
+
+**** Rúbrica
+
+| Criterio                                                        | %  |
+|-----------------------------------------------------------------+----|
+| Dominio correcto: átomos y hechos =persona/color/bebida/mascota= (M1) | 10 |
+| Traducción de pistas directas sin inventar hechos (M2)          | 10 |
+| Reglas con variables compartidas (M3)                           | 15 |
+| Tablero deducido con cadena justificada (M4)                    | 25 |
+| Base completa + consultas + =resumen_pez= (M5)                    | 20 |
+| Diagnóstico de sabotajes (M6)                                   | 15 |
+| Archivo carga; claridad del informe                             | 5  |
+
+*(La misión extra puede sumar hasta 5 puntos adicionales a criterio del docente.)*
+
 
 ** Unificación en Prolog
 

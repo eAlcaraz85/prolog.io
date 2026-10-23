@@ -1,0 +1,367 @@
+#+title: Operación Lambda (CLISP: car, cdr, mapcar y lambdas)
+#+author: [Nombre / Matrícula]
+#+language: es
+#+options: toc:2 num:t
+#+startup: overview indent
+#+property: header-args:lisp :results output :exports code :tangle no
+
+* Operación Lambda
+
+** Briefing
+Agentes: el cuartel interceptó el *expediente* de una célula de seis agentes
+y un *mensaje cifrado* que habla de un traidor. Nadie les dará la respuesta:
+deben extraer datos con =car= / =cdr=, transformar listas completas con
+=mapcar=, escribir funciones al vuelo con =lambda= y, al final, fabricar
+sus propias funciones filtro.
+
+*Esto NO es un examen de memorizar sintaxis.* Es una operación de
+*pensar en listas*: cada registro es una lista, cada misión es una
+transformación de listas, y la evidencia es la salida de CLISP.
+
+*Reglas:*
+- Trabajen *individual* (salvo indicación del docente).
+- Intérprete: *GNU CLISP* (Common Lisp). *No* Emacs Lisp.
+- Prohibido usar =nth=, =second=, =third=… en la Misión 1: solo =car= y =cdr=.
+- Prohibido =loop=, =dolist= y =do= en toda la operación: las listas se
+  recorren con =mapcar= (o con recursión si la misión lo permite).
+- Cada misión pide *código + salida de CLISP + respuesta breve*. Sin salida = 0 en esa misión.
+- Si una predicción "a mano" no coincide con CLISP, *no la borren*: anoten por qué se equivocaron.
+
+*Tiempo sugerido:* 2 a 2.5 horas.
+
+*Entregables:*
+- =mision_lambda.lisp= con todas las funciones (debe cargar sin errores con =clisp -i mision_lambda.lisp=).
+- =informe_lambda.md= con la plantilla del final.
+
+*Mapa de misiones*
+
+| # | Nombre en clave            | Habilidad que evalúa                                  |
+|---+----------------------------+-------------------------------------------------------|
+| 1 | El Expediente Desordenado  | Navegar registros con =car= / =cdr= y predecir salidas  |
+| 2 | El Pase de Lista           | =mapcar= con =#'función= y con =lambda= (una y dos listas) |
+| 3 | El Mensaje Interceptado    | =mapcar= anidado + =lambda= para descifrar              |
+| 4 | El Traidor                 | Filtrar con =mapcar= + =lambda=, agregar con =reduce=     |
+| 5 | Código Saboteado           | Diagnosticar errores típicos de =mapcar= y =lambda=      |
+| 6 | La Fábrica de Filtros      | Lambdas que regresan lambdas, =funcall=, informe final  |
+
+------------------------------------------------------------------------
+
+* Material interceptado (copiar al inicio de =mision_lambda.lisp=)
+
+Cada agente es una lista de cinco campos:
+
+| Posición | Campo  | Ejemplo  |
+|----------+--------+----------|
+| 1        | nombre | =ana=     |
+| 2        | edad   | =28=      |
+| 3        | nivel  | =3= (1–5) |
+| 4        | base   | =morelia= |
+| 5        | puntos | =120=     |
+
+#+begin_src lisp
+;;; (nombre edad nivel base puntos)
+(setq *agentes*
+      '((ana    28 3 morelia   120)
+        (beto   35 5 uruapan   340)
+        (carla  22 1 morelia    45)
+        (diego  41 4 zamora    210)
+        (elena  30 2 patzcuaro  90)
+        (fausto 26 5 morelia   400)))
+
+(setq *alfabeto* '(a b c d e f g h i j k l m n o p q r s t u v w x y z))
+
+;;; mensaje cifrado: una sublista por palabra
+(setq *interceptado*
+      '((22 20 3 11 6 17 20)
+        (16 11 24 7 14)
+        (5 11 16 5 17)
+        (8 23 7 20 3)
+        (6 7)
+        (15 17 20 7 14 11 3)))
+
+(setq *bonos* '(10 0 5 20 15 0))
+#+end_src
+
+------------------------------------------------------------------------
+
+* Misión 1 — El Expediente Desordenado
+
+** La Historia
+El analista anterior dejó anotaciones de la forma =(car (cdr (car ...)))=
+sin decir qué devuelven. Antes de tocar el teclado deben *predecir* cada
+resultado; después lo comprueban en CLISP.
+
+** Recordatorio
+- =car= devuelve el *primer elemento* de una lista.
+- =cdr= devuelve la lista *sin* el primer elemento.
+- =(cadr x)= es =(car (cdr x))=; =(caddr x)= es =(car (cdr (cdr x)))=.
+
+** Tabla de predicción (llenar *antes* de ejecutar)
+
+| Clave | Expresión                                                           | Predicción | CLISP |
+|-------+---------------------------------------------------------------------+------------+-------|
+| a     | =(car (cdr (car *agentes*)))=                                         |            |       |
+| b     | =(car (car (cdr *agentes*)))=                                         |            |       |
+| c     | =(cdr (car (cdr (cdr *agentes*))))=                                   |            |       |
+| d     | =(car (cdr (cdr (cdr (car (cdr (cdr (cdr *agentes*))))))))=           |            |       |
+| e     | =(caddr (cadr *agentes*))=                                            |            |       |
+| f     | =(car (cdr (cdr (car (cdr (cdr (cdr (cdr *agentes*))))))))=           |            |       |
+
+*Pista:* lean la expresión *de adentro hacia afuera*. Primero decidan
+qué *agente* (registro) seleccionan los =cdr= externos; después qué
+*campo* sacan de ese registro.
+
+** Tu Tarea
+1. Llena la tabla. Por cada fallo, una línea explicando el error.
+2. Escribe cinco funciones *de acceso* usando *solo* =car= y =cdr=:
+   =nombre=, =edad=, =nivel=, =base=, =puntos=. Cada una recibe un agente.
+3. Con esas funciones y =car= / =cdr= sobre =*agentes*=, obtén los
+   *puntos de Elena* sin escribir el número 90 en ningún lado.
+4. Pregunta: ¿qué devuelve =(car (cdr '(ana)))=? ¿Es un error? ¿Por qué
+   eso es peligroso cuando un registro viene incompleto?
+
+#+begin_src lisp
+(defun nombre (ag) ...)
+(defun edad   (ag) ...)
+(defun nivel  (ag) ...)
+(defun base   (ag) ...)
+(defun puntos (ag) ...)
+#+end_src
+
+------------------------------------------------------------------------
+
+* Misión 2 — El Pase de Lista
+
+** La Historia
+El mando no quiere registros completos: quiere *columnas*. Con =mapcar=
+se aplica una función a *cada* elemento y se recibe una lista nueva del
+mismo tamaño.
+
+** Recordatorio
+#+begin_src lisp
+(mapcar #'1+ '(1 2 3))                    ; => (2 3 4)
+(mapcar (lambda (x) (* x x)) '(1 2 3))    ; => (1 4 9)
+(mapcar #'+ '(1 2 3) '(10 20 30))         ; => (11 22 33)  dos listas
+#+end_src
+
+** Tu Tarea
+1. =pase-de-lista=: devuelve solo los nombres. Debe usar =mapcar= con
+   una *función existente*, sin =lambda=.
+   - Esperado: =(ANA BETO CARLA DIEGO ELENA FAUSTO)=
+2. =nombre-y-nivel=: devuelve pares punteados =(nombre . nivel)= usando
+   =mapcar= + =lambda= + =cons=.
+   - Esperado (inicio): =((ANA . 3) (BETO . 5) ...)=
+3. =cumpleanios=: todos cumplen años hoy. Devuelve =((ANA 29) (BETO 36) ...)=
+   usando =lambda= y =list=. *No* modifiques =*agentes*=.
+4. =aplicar-bonos=: recibe =*agentes*= y =*bonos*= y devuelve los puntos
+   nuevos sumando el bono que corresponde a cada agente. Debe usar
+   =mapcar= con *dos listas* y una =lambda= de *dos parámetros*.
+5. Pregunta: en el punto 1, ¿por qué se escribe =#'car= y no solo =car=?
+
+------------------------------------------------------------------------
+
+* Misión 3 — El Mensaje Interceptado
+
+** La Historia
+=*interceptado*= es una lista de palabras; cada palabra es una lista de
+números. El enemigo usa un *desplazamiento de César*:
+
+- la letra en la posición =i= del alfabeto (con =a= = 0) se envía como
+  =(i + 3) mod 26=.
+
+Para descifrar hay que hacer el camino inverso y convertir el índice en
+letra con =*alfabeto*=.
+
+** Pistas
+1. =(mod (- n 3) 26)= regresa el índice original, aun si =n= es 0, 1 o 2.
+2. =(nth i lista)= devuelve el elemento en la posición =i= (empieza en 0).
+   En esta misión *sí* se permite =nth=.
+3. Hay *dos niveles* de lista: el mensaje contiene palabras y cada palabra
+   contiene códigos. Eso pide *dos* =mapcar=, uno dentro del otro.
+
+** Tu Tarea
+1. =descifrar-codigo=: número → letra (símbolo).
+2. =descifrar-palabra=: lista de números → lista de letras. Usa =mapcar=.
+3. =descifrar-mensaje=: lista de palabras → lista de palabras descifradas.
+   Usa =mapcar= sobre la función anterior.
+4. Reescribe =descifrar-mensaje= en *una sola expresión*, sin las funciones
+   auxiliares: =mapcar= externo con una =lambda= que contenga otro =mapcar=
+   con otra =lambda=.
+5. Anota el mensaje descifrado: lo necesitarán en la Misión 4.
+6. *Extra:* escribe =cifrar-palabra= (el sentido inverso, con =position=) y
+   comprueba que cifrar lo descifrado devuelve =*interceptado*=.
+
+------------------------------------------------------------------------
+
+* Misión 4 — El Traidor
+
+** La Historia
+El mensaje de la Misión 3 describe al traidor. Deben encontrarlo *con
+código*, no a ojo: el cuartel pedirá repetir el filtro con otros
+expedientes.
+
+** Técnica: filtrar con =mapcar=
+=mapcar= siempre devuelve una lista del *mismo tamaño*. Para filtrar, la
+=lambda= devuelve el elemento si cumple y =nil= si no; luego se quitan
+los =nil=:
+
+#+begin_src lisp
+(remove nil (mapcar (lambda (x) (if (evenp x) x nil)) '(1 2 3 4)))
+;; => (2 4)
+#+end_src
+
+** Tu Tarea
+1. =sospechosos=: devuelve los *nombres* de los agentes que cumplen
+   *todas* las condiciones del mensaje descifrado. Usa =mapcar= +
+   =lambda= + =remove nil=. Debe quedar *un solo* nombre.
+2. =leales=: recibe la lista de agentes y el nombre del traidor; devuelve
+   los registros completos de todos los demás.
+3. =total-puntos=: suma los puntos de una lista de agentes con
+   =(reduce #'+ (mapcar ...))=.
+4. =promedio-edad=: promedio de edad de los leales con =reduce= y =length=.
+5. Pregunta: CLISP no devuelve =29.4= como promedio. ¿Qué devuelve, qué
+   tipo de número es y cómo se obtiene la versión decimal?
+6. *Deducción:* hay *dos* agentes de nivel 5. ¿Qué parte del mensaje
+   descarta a uno de ellos? ¿Qué pasaría si el filtro solo revisara el
+   nivel?
+
+------------------------------------------------------------------------
+
+* Misión 5 — Código Saboteado
+
+** La Historia
+Un infiltrado alteró cinco líneas de un compañero. Cuatro truenan con un
+error; una *no truena* pero entrega un resultado incompleto, y por eso
+es la más peligrosa.
+
+** Fragmentos
+
+| ID | Fragmento                                                       |
+|----+-----------------------------------------------------------------|
+| S1 | =(mapcar car *agentes*)=                                          |
+| S2 | =(mapcar (lambda ag (nombre ag)) *agentes*)=                      |
+| S3 | =(mapcar (lambda (ag) (puntos ag)) *agentes* *bonos*)=            |
+| S4 | =(mapcar (lambda (ag b) (+ (puntos ag) b)) *agentes* '(10 0 5))= |
+| S5 | =(mapcar '(lambda (ag) (nombre ag)) *agentes*)=                   |
+
+** Tu Tarea
+1. *Antes de ejecutar*, clasifica cada fragmento: ¿truena o no truena?
+2. Ejecútalos en CLISP y copia el mensaje de error (o el resultado).
+3. Para cada uno: explica la causa en una frase y escribe la versión corregida.
+4. ¿Cuál es el sabotaje silencioso? ¿Qué regla de =mapcar= con varias
+   listas explica su resultado?
+
+------------------------------------------------------------------------
+
+* Misión 6 — La Fábrica de Filtros
+
+** La Historia
+El cuartel pide filtros nuevos cada semana: "nivel 4 o más", "solo
+Zamora", "Morelia y nivel 3 o más"… En lugar de escribir una función por
+pedido, construirán una *fábrica*: funciones que *regresan* lambdas.
+
+** Recordatorio
+#+begin_src lisp
+(defun multiplicador (n)
+  (lambda (x) (* x n)))
+
+(funcall (multiplicador 3) 10)   ; => 30
+#+end_src
+
+La =lambda= *recuerda* el valor de =n= aunque =multiplicador= ya haya
+terminado.
+
+** Tu Tarea
+1. =filtro-nivel=: recibe un mínimo y regresa una =lambda= que, dado un
+   agente, responde =T= o =NIL= según su nivel.
+2. =filtro-base=: recibe un símbolo de ciudad y regresa una =lambda=
+   equivalente para la base.
+3. =y-filtros=: recibe *dos* filtros y regresa uno nuevo que exige ambos.
+   Usa =funcall= dentro de la =lambda=.
+4. =aplicar-filtro=: recibe un filtro y una lista de agentes; devuelve los
+   agentes que pasan. Reutiliza la técnica =mapcar= + =remove nil=.
+5. Demuestra en CLISP:
+   - agentes de nivel 4 o más;
+   - agentes de Morelia;
+   - agentes de Morelia *y* nivel 3 o más.
+6. =informe=: recibe una lista de agentes, imprime una línea por agente con
+   =format= dentro de un =mapcar= y regresa cuántos agentes reportó:
+
+   #+begin_example
+   ANA (MORELIA) nivel 3 -> 120 pts
+   #+end_example
+
+7. *Ensamble final:* en *una sola expresión*, imprime el informe de los
+   agentes *leales* (Misión 4) de nivel 3 o más.
+8. Pregunta: ¿qué ventaja tiene =(filtro-nivel 4)= frente a escribir
+   =(defun nivel-4-o-mas (ag) ...)=? Piensa en el pedido "nivel 2, 3, 4 y 5".
+
+------------------------------------------------------------------------
+
+* Cierre de la operación — Autochequeo del agente
+
+Antes de entregar, responde SÍ/NO:
+
+1. ¿Mi tabla de la Misión 1 tiene predicción y resultado real, con los fallos explicados?
+2. ¿Usé =mapcar= con una función existente *y* con =lambda=, y con dos listas?
+3. ¿Mi descifrado usa dos =mapcar= anidados y obtuve un mensaje legible?
+4. ¿El traidor salió de un filtro escrito con código, no de mirar la tabla?
+5. ¿Distinguí el sabotaje silencioso de los que truenan?
+6. ¿Mis filtros de la Misión 6 son funciones que *regresan* lambdas?
+7. ¿=clisp -i mision_lambda.lisp= carga sin errores?
+
+Si alguna es NO, vuelve a esa misión.
+
+------------------------------------------------------------------------
+
+* Plantilla de entrega =informe_lambda.md=
+
+#+begin_example markdown
+# Operación Lambda — Informe
+**Agente:** [Nombre / Matrícula]
+
+## Misión 1
+- Tabla predicción vs CLISP (a–f):
+- Errores de predicción y por qué:
+- Puntos de Elena (expresión + salida):
+- (car (cdr '(ana))):
+
+## Misión 2
+- Salidas de pase-de-lista, nombre-y-nivel, cumpleanios, aplicar-bonos:
+- ¿Por qué #'car?:
+
+## Misión 3
+- Mensaje descifrado:
+- Versión en una sola expresión:
+- (Extra) comprobación de cifrado:
+
+## Misión 4
+- Sospechoso(s):
+- Total de puntos de los leales:
+- Promedio de edad (racional y decimal):
+- Deducción de los dos nivel 5:
+
+## Misión 5
+| ID | ¿Truena? | Mensaje / resultado | Causa | Corrección |
+|----|----------|---------------------|-------|------------|
+- Sabotaje silencioso y regla de mapcar:
+
+## Misión 6
+- Salidas de los tres filtros:
+- Salida del ensamble final:
+- Ventaja de la fábrica:
+#+end_example
+
+------------------------------------------------------------------------
+
+* Rúbrica
+
+| Criterio                                                          | %  |
+|-------------------------------------------------------------------+----|
+| Predicciones y accesores con solo =car= / =cdr= (M1)                | 15 |
+| =mapcar= con función, con =lambda= y con dos listas (M2)            | 15 |
+| Descifrado con =mapcar= anidado (M3)                                | 20 |
+| Filtro del traidor, =reduce= y razonamiento deductivo (M4)          | 15 |
+| Diagnóstico y corrección de los cinco fragmentos (M5)             | 15 |
+| Fábrica de filtros con lambdas que regresan lambdas e informe (M6) | 15 |
+| Archivo carga sin errores; claridad del informe                   | 5  |
