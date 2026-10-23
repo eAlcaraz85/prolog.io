@@ -3282,11 +3282,7 @@ entre distintos elementos.
 *** 6. Actividad — Operación Residencial
 
 Esta actividad practica *hechos*, *átomos* y *reglas* con un acertijo al estilo
-del de Einstein (casas en fila). Plantilla de arranque:
-=residencial_inicio.pl=. Enunciado completo también en
-=operacion_residencial.org=. Clave docente (no distribuir):
-=operacion_residencial_solucion.pl=.
-
+del de Einstein (casas en fila). 
 **** Briefing
 
 Agentes: en la *Calle del Águila* hay *cuatro casas* en fila. En cada una vive
