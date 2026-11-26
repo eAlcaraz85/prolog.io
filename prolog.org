@@ -13,7 +13,7 @@
 #+HTML_HEAD: pre.src { background-color: #303030; color: #e5e5e5; max-width: 100%; overflow-x: auto; }
 #+HTML_HEAD: </style>
 
-Estos apuntes desarrollan la asignatura *Programación Lógica y Funcional* (SCC-1019). El hilo conductor es la comparación de paradigmas: qué se entiende por programa, cómo se evalúa o se demuestra, y cómo se representan los datos. Lisp realiza el modelo funcional; Prolog, el modelo lógico. ELIZA y el sistema experto ilustran, al final, la manipulación de términos y el uso de una base de conocimiento.
+Estos apuntes desarrollan la asignatura *Programación Lógica y Funcional* (SCC-1019). El hilo conductor es la comparación de paradigmas: qué se entiende por programa, cómo se evalúa o se demuestra, y cómo se representan los datos. Lisp realiza el modelo funcional; Prolog, el modelo lógico. ELIZA y el sistema experto ilustran la manipulación de términos y el uso de una base de conocimiento. La unidad de *Prolog avanzado e IA simbólica* lleva el mismo motor hacia restricciones (CLP), búsqueda y planificación, gramáticas DCG, metaprogramación, razonamiento probabilístico y arquitecturas neurosimbólicas (Prolog + RAG + LLM local): lo que la IA simbólica puede *garantizar* o *explicar* frente a lo que una IA generativa solo *estima*.
 
 * 1. Conceptos Fundamentales
 ** Estilo de código y paradigmas de programación
@@ -7072,6 +7072,471 @@ conocimiento que incluya los siguientes temas:
 - Utilizar los códigos proporcionados en estos apuntes.
 
 Fecha límite de entrega: 19 de diciembre de 2025.
+
+* 5. Prolog avanzado e IA simbólica
+
+Con recursividad, listas, ELIZA, sistemas expertos y RAG con modelos
+locales ya vistos, el siguiente paso no es seguir solo con ejercicios
+de sintaxis: es usar Prolog para *problemas de IA simbólica* que un
+modelo generativo no resuelve de forma fiable (unicidad, restricciones
+duras, trazas de inferencia, planes correctos respecto a un modelo de
+acciones).
+
+La pregunta guía de esta unidad: *¿qué puede hacer la IA simbólica que
+no necesariamente puede resolver de manera confiable una IA
+generativa?* Restricciones exactas, búsqueda exhaustiva o dirigida,
+explicación de por qué se aceptó o se descartó una hipótesis, y
+combinación explícita de reglas con incertidumbre.
+
+** Mapa de temas
+
+| Tema                              | Aplicación                                      | Dificultad |
+|-----------------------------------+-------------------------------------------------+------------|
+| Backtracking avanzado             | Búsqueda de soluciones alternativas             | Media      |
+| Árboles de búsqueda               | Resolución de problemas                         | Media      |
+| Grafos y caminos                  | Encontrar rutas y relaciones                    | Media      |
+| Negación como fallo               | Razonamiento con información incompleta         | Media      |
+| Metaprogramación                  | Programas que interpretan otros programas       | Alta       |
+| Programación con restricciones (CLP) | Horarios, asignaciones y optimización        | Alta       |
+| Gramáticas DCG                    | Procesamiento del lenguaje natural              | Media      |
+| Planificación automática          | Agentes inteligentes                            | Alta       |
+| Sistemas expertos explicables     | Justificación de decisiones                     | Alta       |
+| Prolog probabilístico             | Razonamiento bajo incertidumbre                 | Alta       |
+| RAG (teoría y práctica local)     | Recuperar documentos y condicionar al LLM       | Media      |
+| IA neurosimbólica                 | Integración de redes neuronales y lógica        | Alta       |
+
+** Orden sugerido de clases
+
+| Clase | Tema                      | Actividad                         |
+|-------+---------------------------+-----------------------------------|
+| 1     | Programación con restricciones | Generador de horarios        |
+| 2     | Búsqueda y grafos         | Encontrar rutas                   |
+| 3     | Planificación automática  | Robot autónomo                    |
+| 4     | Gramáticas DCG            | Intérprete de lenguaje natural    |
+| 5     | Metaprogramación          | Construir un motor de inferencia  |
+| 6     | Explicabilidad            | Justificar conclusiones           |
+| 7     | ProbLog                   | Razonamiento bajo incertidumbre   |
+| 8     | RAG (teoría)              | Embeddings, top-k, prompt con contexto |
+| 9     | IA neurosimbólica         | Prolog + RAG + LLM local          |
+
+*Recomendación para la siguiente sesión:* empezar por *CLPFD*
+(restricciones). Es suficientemente distinto de ELIZA y del sistema
+experto, introduce otra forma de resolver problemas y muestra por qué
+Prolog sigue siendo relevante en la IA moderna. Después conviene la
+*metaprogramación*: dejar de ser solo usuarios del motor de inferencia
+y empezar a comprender cómo construir uno.
+
+** Programación con restricciones (CLP / CLPFD)
+
+En lugar de escribir a mano el algoritmo de búsqueda, se *declaran*
+variables, dominios y restricciones; el solver etiqueta valores
+compatibles. En SWI-Prolog el módulo habitual es =library(clpfd)=
+(*Constraint Logic Programming over Finite Domains*).
+
+*** Ejemplo: horarios de cuatro profesores
+
+Cuatro profesores (=A=, =B=, =C=, =D=) deben recibir un turno en
+={1,2,3}=. Algunos no pueden coincidir:
+
+#+begin_src prolog
+:- use_module(library(clpfd)).
+
+horarios(A, B, C, D) :-
+    Profesores = [A, B, C, D],
+    Profesores ins 1..3,
+    A #\= B,
+    A #\= C,
+    B #\= D,
+    C #\= D,
+    labeling([], Profesores).
+#+end_src
+
+Consulta:
+
+#+begin_example
+?- horarios(A, B, C, D).
+#+end_example
+
+El estudiante declara las restricciones; Prolog encuentra las
+asignaciones. Variantes naturales del mismo patrón: horarios
+escolares, asignación de salones, Sudoku, distribución de recursos o
+planificación de entregas.
+
+*** Qué practicar en clase
+
+1. Modelar el dominio con =ins= (o =in=) y restricciones =#\==, =#=<|, etc.
+2. Separar *modelo* (restricciones) de *búsqueda* (=labeling/2=).
+3. Contar soluciones con =findall= y discutir si el modelo está
+   sobreconstrenido o subespecificado.
+4. Comparar con «pedirle a un LLM el horario»: el LLM puede inventar
+   una asignación que *viola* una restricción; CLPFD no entrega
+   soluciones inválidas respecto al modelo.
+
+** Algoritmos de búsqueda y planificación
+
+*** Grafos y caminos
+
+Un robot debe desplazarse entre habitaciones. Primero solo el grafo y
+un camino (búsqueda en profundidad por la semántica de Prolog):
+
+#+begin_src prolog
+conexion(entrada, laboratorio).
+conexion(entrada, almacen).
+conexion(entrada, pasillo).
+conexion(laboratorio, oficina).
+conexion(almacen, oficina).
+conexion(pasillo, oficina).
+
+camino(X, X, [X]).
+camino(X, Y, [X|Resto]) :-
+    conexion(X, Z),
+    camino(Z, Y, Resto).
+#+end_src
+
+#+begin_example
+?- camino(entrada, oficina, Ruta).
+#+end_example
+
+Con esto se introduce: búsqueda en profundidad (la nativa), búsqueda
+en anchura (cola explícita), heurísticas y, más adelante, A*. El
+predicado =camino/3= anterior *no* evita ciclos: en grafos con aristas
+bidireccionales hace falta una lista de visitados.
+
+*** Hacia un planificador
+
+Después se incorporan *acciones*, *precondiciones*, *efectos* y
+*objetivos*: el estado deja de ser solo un nodo del grafo y pasa a ser
+un conjunto de fluents (qué objetos se tienen, dónde está el agente).
+La meta «recuperar la llave» se formula como estado objetivo; el
+planificador busca una secuencia de acciones que lo alcance. Ahí
+conecta la unidad con agentes inteligentes y con la diferencia entre
+*generar un plan plausible* (LLM) y *verificar un plan respecto a un
+modelo de acciones* (lógica / restricciones).
+
+** Procesamiento del lenguaje natural con DCG
+
+ELIZA trabaja por plantillas y sustitución. Las *Definite Clause
+Grammars* (DCG) dan una forma más formal de reconocer y *generar*
+oraciones.
+
+#+begin_src prolog
+oracion --> sujeto, predicado.
+
+sujeto --> articulo, sustantivo.
+predicado --> verbo, sujeto.
+
+articulo --> [el].
+articulo --> [la].
+
+sustantivo --> [perro].
+sustantivo --> [pelota].
+
+verbo --> [persigue].
+verbo --> [muerde].
+#+end_src
+
+Reconocer:
+
+#+begin_example
+?- phrase(oracion, [el, perro, persigue, la, pelota]).
+true.
+#+end_example
+
+Generar:
+
+#+begin_example
+?- phrase(oracion, X).
+#+end_example
+
+Punto didáctico: una gramática formal *define* el lenguaje admitido; un
+LLM *aprende* una distribución estadística sobre texto. La DCG no
+«alucina» fuera de las reglas (salvo que las reglas lo permitan); el
+LLM puede producir frases fluidas que no respetan una gramática o un
+contrato de dominio. En un sistema real a menudo se combinan: el LLM
+propone, la gramática o las reglas *filtran* o estructuran.
+
+** Metaprogramación: Prolog interpretando Prolog
+
+Un meta-intérprete mínimo muestra cómo funciona un motor de inferencia:
+
+#+begin_src prolog
+resolver(true) :- !.
+
+resolver((A, B)) :-
+    resolver(A),
+    resolver(B).
+
+resolver(A) :-
+    clause(A, B),
+    resolver(B).
+#+end_src
+
+Base de conocimiento:
+
+#+begin_src prolog
+padre(juan, pedro).
+padre(pedro, luis).
+
+abuelo(X, Y) :-
+    padre(X, Z),
+    padre(Z, Y).
+#+end_src
+
+Consulta:
+
+#+begin_example
+?- resolver(abuelo(juan, luis)).
+true.
+#+end_example
+
+Están construyendo un pequeño intérprete lógico *dentro* de Prolog.
+Extensiones naturales:
+
+1. Imprimir cada cláusula usada (traza / justificación).
+2. Contar fallos y backtracks.
+3. Explicar *por qué* se descartó una hipótesis (puente a sistemas
+   expertos *explicables*).
+
+Esto conecta con =clause/2=, =call/1= y con la idea de que ELIZA y el
+sistema experto también son, en el fondo, motores que aplican reglas a
+una base.
+
+** Negación como fallo y explicabilidad
+
+La negación =\\+/1= (o =not/1= en dialéctos antiguos) interpreta «no
+puedo demostrar =G=» como «=G= es falso» bajo el supuesto de mundo
+cerrado. Es potente para información incompleta y peligrosa si el
+estudiante confunde «no está en la base» con «es falso en el mundo
+real».
+
+En sistemas expertos explicables, la meta no es solo =true=: es una
+*justificación* (cadena de reglas y hechos). El meta-intérprete
+instrumentado o un predicado =explica/2= que acumula pasos cumple ese
+papel: el LLM puede narrar la explicación; Prolog debe *producir* la
+cadena verificable.
+
+** Prolog probabilístico (ProbLog)
+
+Hasta aquí los hechos son verdaderos o falsos. Con [[https://dtai.cs.kuleuven.be/problog/][ProbLog]] se anotan
+probabilidades:
+
+#+begin_example
+0.8::lluvia.
+0.3::aspersor.
+
+piso_mojado :- lluvia.
+piso_mojado :- aspersor.
+
+query(piso_mojado).
+#+end_example
+
+En lugar de solo =true= / =false=, el sistema calcula la probabilidad
+de la consulta. Abre diagnóstico bajo incertidumbre, fusión de
+evidencia incompleta y comparación con un clasificador neuronal: aquí
+las reglas siguen siendo legibles; los pesos están en los hechos
+anotados.
+
+** RAG: recuperación aumentada con generación (teoría)
+
+Un LLM solo «recuerda» lo que quedó en sus pesos de entrenamiento. Si
+preguntan por el reglamento interno del campus, un horario nuevo o el
+manual del laboratorio, el modelo puede *inventar* con seguridad. *RAG*
+(*Retrieval-Augmented Generation*) ataca ese hueco: *primero recupera*
+texto de *sus* documentos y *después* genera la respuesta *condicionada*
+por ese contexto.
+
+Material ampliado (Scripts): =tutorial-rag-embeddings-transformers.org=,
+demos con Ollama (=rag_local_ollama.py=, =rag_ollama_demo.py=).
+
+*** Embeddings: texto → vectores
+
+Un *embedding* es una representación numérica de un fragmento de texto
+(palabra, frase, párrafo) como vector en ℝⁿ (por ejemplo *n* = 384 o
+768). Modelos entrenados colocan cerca en ese espacio a textos
+*similares en significado*.
+
+Para buscar:
+
+1. Cada trozo del corpus se convierte a vector (*embeddings de pasajes*).
+2. La pregunta del usuario se convierte con el *mismo* modelo
+   (*embedding de consulta*).
+3. Se mide *similitud* (coseno, producto escalar normalizado…).
+4. Los vecinos más cercanos son candidatos a ser «lo relevante».
+
+Eso es *recuperación semántica*: no hace falta que la pregunta comparta
+las mismas palabras clave que el documento. Didácticamente: *mismo
+modelo y misma normalización* para indexar documentos y consultas.
+
+*** Definición de RAG (tres ideas)
+
+1. *Retrieve* — recuperar de una base de conocimiento los fragmentos más
+   relevantes para la pregunta.
+2. *Augment* — *inyectar* esos fragmentos en el *prompt* del modelo
+   generativo como *contexto* citable.
+3. *Generate* — el LLM redacta la respuesta *condicionada* por ese
+   contexto.
+
+Así se reducen alucinaciones sobre hechos que *están* en los documentos
+*si* la recuperación fue buena. Si el top-k trae basura, el LLM
+responderá «bien escrito» pero mal fundamentado.
+
+*** Pipeline típico
+
+#+begin_example
+[Documentos fuente]
+       ↓
+  Segmentación (chunking): trozos de tamaño razonable (solape opcional)
+       ↓
+  Embeddings de cada trozo → almacén / índice vectorial
+       ↓
+[Pregunta usuario] → embedding de la consulta
+       ↓
+  Vecinos más cercanos (top-k), a veces reranking
+       ↓
+  Prompt: instrucción + contexto recuperado + pregunta
+       ↓
+  LLM (local u API) genera la respuesta
+#+end_example
+
+*** Qué puede salir mal
+
+| Problema             | Síntoma aproximado           | Idea de mitigación                    |
+|----------------------+------------------------------+---------------------------------------|
+| Chunks mal cortados  | Contexto a mitad de idea     | Tamaño, solape, cortar por párrafos   |
+| *k* muy bajo         | Falta información            | Subir *k*, reranking                  |
+| *k* muy alto         | Ruido en el prompt           | Bajar *k*, filtros por metadata       |
+| Desalineación modelo | Consulta y docs «en mundos distintos» | Mismo modelo de embedding      |
+| Docs desactualizados | Respuesta falsa vs el mundo  | Reindexar; fechas en los chunks       |
+
+*** RAG frente a fine-tuning
+
+| | RAG | Fine-tuning |
+|---+-----+-------------|
+| Qué cambia | El *contexto* (índice de textos) | Los *pesos* del modelo |
+| Actualizar hechos | Reindexar (suele ser barato) | Reentrenar / adaptar |
+| Fortaleza | Políticas, manuales, datos que cambian | Tono, formato, plantillas de tarea |
+| Límite | Si el modelo no sabe *hacer* la tarea, solo pegar texto puede no bastar | Coste, datos etiquetados, riesgo de olvidar capacidades |
+
+Orden mental habitual: *baseline* con RAG + buen prompt; evaluar; solo
+entonces plantear fine-tuning (p. ej. LoRA) si el problema es de
+*comportamiento*, no de *hechos faltantes*.
+
+*** Transformers en una frase (mapa mental)
+
+Los *Transformers* usan *atención* para relacionar posiciones de una
+secuencia. En RAG suelen aparecer:
+
+- *Encoder* (o modelos tipo sentence-transformers) → embeddings de
+  frases / pasajes.
+- *Decoder* (familia GPT-like) → generación token a token condicionada
+  al prompt (incluida la parte recuperada).
+
+No hace falta la fórmula de atención multi-cabeza para usar RAG; sí
+hace falta no confundir «el modelo generó texto fluido» con «el
+contexto recuperado era el correcto».
+
+*** RAG y Prolog: dos memorias distintas
+
+| Pieza | Qué «recuerda» | Cómo responde |
+|-------+----------------+---------------|
+| Índice RAG | Fragmentos de texto embebidos | Similitud → top-k → prosa |
+| Base Prolog | Hechos y reglas explícitas | Unificación / prueba → =true=, sustituciones, planes |
+
+RAG es excelente para *encontrar y citar* lo escrito en un manual.
+Prolog es excelente para *demostrar* que una asignación de horarios
+cumple restricciones o que =abuelo(juan, luis)= sigue de la teoría.
+Un pipeline neurosimbólico usa *ambos*: recuperar → interpretar →
+*verificar* con lógica.
+
+*** Actividad corta (RAG)
+
+1. Tomar 5–10 párrafos del reglamento o de estos apuntes; trocearlos.
+2. Hacer dos preguntas: una cuyas palabras clave coinciden con un chunk
+   y otra solo *semánticamente* cercana.
+3. Anotar si el top-1 fue el fragmento correcto.
+4. Redactar el prompt con el contexto y pedir al LLM local que *cite*
+   el fragmento; luego preguntar algo *fuera* del corpus y exigir «no
+   consta en el contexto».
+
+** IA neurosimbólica (cierre del curso)
+
+Con la teoría de RAG de la sección anterior, la arquitectura híbrida
+queda así:
+
+1. *Recuperación* (RAG / embeddings): trae fragmentos relevantes del
+   corpus (manuales, bitácoras, apuntes).
+2. *LLM local*: interpreta lenguaje natural, propone candidatos,
+   rellena plantillas o redacta.
+3. *Motor lógico (Prolog / ProbLog / CLPFD)*: verifica relaciones,
+   restricciones y conclusiones con reglas explícitas.
+
+Flujo típico:
+
+#+begin_example
+Pregunta en lenguaje natural
+        ↓
+   RAG: top-k de documentos / ejemplos de consultas Prolog
+        ↓
+   LLM: propone hechos candidatos o una consulta Prolog
+        ↓
+   Prolog / CLPFD / ProbLog: acepta, rechaza o calcula
+        ↓
+   LLM (opcional): solo redacta la justificación a partir
+                   de lo que el solver devolvió
+#+end_example
+
+La diferencia fundamental: el LLM *interpreta* y *sugiere*; Prolog
+*verifica* y *obtiene* conclusiones respecto a una teoría. Si la regla
+dice que dos profesores no pueden coincidir, una asignación que lo
+viola se rechaza aunque el texto generado «suene» bien. RAG reduce
+alucinaciones de *contenido documental*; la lógica reduce alucinaciones
+de *consistencia*.
+
+Extensión avanzada: [[https://github.com/ML-KULeuven/deepproblog][DeepProbLog]] combina redes neuronales con
+programación lógica probabilística (predicados neurales cuyas
+probabilidades salen de un modelo entrenado).
+
+*** Mini-proyecto sugerido (neurosimbólico)
+
+1. Base Prolog con reglas de dominio (horarios, diagnóstico simplificado
+   o acertijo tipo residencial).
+2. Corpus pequeño indexado con embeddings (reglas en lenguaje natural,
+   ejemplos de consultas).
+3. Pregunta en lenguaje natural → RAG → LLM → consulta Prolog
+   estructurada.
+4. Respuesta del solver → LLM solo para *redactar* la justificación,
+   sin inventar hechos que el solver no devolvió.
+5. Informe: (a) qué falló si omiten RAG, (b) qué falló si omiten el
+   paso lógico (alucinación de restricciones).
+
+** Actividades cortas por bloque
+
+*** CLPFD
+Ampliar =horarios/4= con un quinto profesor y una restricción
+«exactamente dos en el turno 1». Contar soluciones antes y después.
+
+*** Búsqueda
+Añadir =conexion/2= inversas y un =camino/3= con lista de visitados.
+Comparar número de rutas con y sin ciclos evitados.
+
+*** DCG
+Extender la gramática con adjetivos y una frase relativa. Mostrar una
+oración que el LLM aceptaría en prosa libre pero que =phrase/2=
+rechaza.
+
+*** Meta-intérprete
+Instrumentar =resolver/1= para imprimir =«uso regla abuelo/2»=.
+Consultar un =abuelo/2= falso y explicar el fallo con la traza.
+
+*** ProbLog / neurosimbólico
+(Si hay entorno) estimar =piso_mojado=; luego discutir cómo un
+clasificador de «piso mojado» por imagen (CNN) podría alimentar un
+hecho probabilístico que una regla lógica consume.
+
+*** RAG
+Completar la actividad corta de la sección RAG; comparar una respuesta
+*sin* contexto contra la misma pregunta *con* top-k. Anotar si el LLM
+citó un fragmento que no estaba en el prompt.
 
 * 10 ejercicios de validación en CLIPS (if, when, unless, case)
 ** Cómo usar este documento
